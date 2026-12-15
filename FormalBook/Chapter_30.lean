@@ -5,6 +5,7 @@ Authors: Moritz Firsching, OpenClaw
 -/
 module
 
+public import FormalBook.Ch30.DisjointSDR
 public import Mathlib.Combinatorics.SetFamily.Intersecting
 public import Mathlib.Combinatorics.KatonaCircle
 public import Mathlib.Combinatorics.SetFamily.LYM
@@ -28,6 +29,8 @@ This file contains the proofs from the book together with the remarks of the
 chapter (sharpness of Sperner's bound, intersecting families of size `2^(n-1)`, the families of
 `k`-sets through a fixed point, the example for `n = 4`, `k = 2`, the necessity of Hall's
 condition). The final section collects the three theorems in the form stated in the book.
+
+The exercise on p. 217 is proved in `chapter30.disjoint_sdrs`.
 
 ## References
 
@@ -332,7 +335,7 @@ theorem erdos_ko_rado_katona {k : ℕ} (hk : 2 * k ≤ card X)
       intro A hA
       exact h𝒜 hA hA (by rw [disjoint_self_iff_empty, ← Finset.card_eq_zero]; exact hs hA)
     simp [this]
-  haveI : NeZero (card X) := ⟨by omega⟩
+  have : NeZero (card X) := ⟨by omega⟩
   have hdc := katona_double_counting hk 𝒜 h𝒜 hs
   rw [← choose_pred_mul_eq h1k (by omega)] at hdc
   have hpos : 0 < card X * (k ! * (card X - k)!) :=
@@ -372,7 +375,7 @@ theorem intersecting_card_le (𝒜 : Finset (Finset X))
 theorem star_intersecting (a : X) :
     (({A | a ∈ A} : Finset (Finset X)) : Set (Finset X)).Intersecting := by
   intro A hA B hB hAB
-  simp only [coe_filter, mem_univ, true_and, Set.mem_setOf_eq] at hA hB
+  simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hA hB
   exact disjoint_left.mp hAB hA hB
 
 /-- The family of all sets containing a fixed element has `2^(n-1)` members. -/
@@ -383,7 +386,7 @@ theorem card_star (a : X) : #({A | a ∈ A} : Finset (Finset X)) = 2 ^ (card X -
   · intro A _; simp
   · intro B _; simp
   · intro A hA
-    simp only [coe_filter, mem_univ, true_and, Set.mem_setOf_eq] at hA
+    simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hA
     exact insert_erase hA
   · intro B hB
     simp only [coe_powerset, Set.mem_preimage, Set.mem_powerset_iff, coe_subset] at hB
@@ -413,13 +416,13 @@ def kStar (k : ℕ) (a : X) : Finset (Finset X) := {A ∈ powersetCard k univ | 
 theorem kStar_intersecting (k : ℕ) (a : X) :
     ((kStar k a : Finset (Finset X)) : Set (Finset X)).Intersecting := by
   intro A hA B hB hAB
-  simp only [kStar, coe_filter, mem_powersetCard, Set.mem_setOf_eq] at hA hB
+  simp only [kStar, coe_filter, mem_powersetCard, Set.mem_ofPred_eq] at hA hB
   exact disjoint_left.mp hAB hA.2 hB.2
 
 theorem kStar_sized (k : ℕ) (a : X) :
     ((kStar k a : Finset (Finset X)) : Set (Finset X)).Sized k := by
   intro A hA
-  simp only [kStar, coe_filter, mem_powersetCard, Set.mem_setOf_eq] at hA
+  simp only [kStar, coe_filter, mem_powersetCard, Set.mem_ofPred_eq] at hA
   exact hA.1.2
 
 /-- The `k`-sets containing a fixed element are obtained by adding it to the `(k-1)`-subsets of
@@ -430,17 +433,17 @@ theorem card_kStar {k : ℕ} (hk : 1 ≤ k) (a : X) :
     simp [card_erase_of_mem (mem_univ a)]]
   refine card_nbij' (fun A => A.erase a) (insert a) ?_ ?_ ?_ ?_
   · intro A hA
-    simp only [kStar, coe_filter, mem_powersetCard, Set.mem_setOf_eq] at hA
+    simp only [kStar, coe_filter, mem_powersetCard, Set.mem_ofPred_eq] at hA
     simp only [mem_coe, mem_powersetCard]
     exact ⟨erase_subset_erase _ hA.1.1, by rw [card_erase_of_mem hA.2, hA.1.2]⟩
   · intro B hB
     simp only [mem_coe, mem_powersetCard] at hB
     have ha : a ∉ B := fun h => by simpa using hB.1 h
-    simp only [kStar, coe_filter, mem_powersetCard, Set.mem_setOf_eq, subset_univ, true_and,
+    simp only [kStar, coe_filter, mem_powersetCard, Set.mem_ofPred_eq, subset_univ, true_and,
       mem_insert_self, and_true]
     rw [card_insert_of_notMem ha, hB.2]; omega
   · intro A hA
-    simp only [kStar, coe_filter, mem_powersetCard, Set.mem_setOf_eq] at hA
+    simp only [kStar, coe_filter, mem_powersetCard, Set.mem_ofPred_eq] at hA
     exact insert_erase hA.2
   · intro B hB
     simp only [mem_coe, mem_powersetCard] at hB
@@ -624,7 +627,7 @@ theorem hall_inductive [Nonempty α] (n : ℕ) :
       · exact hf₁mem i hiu
       · exact (mem_sdiff.mp (hf₂mem i (mem_sdiff.mpr ⟨hi, hiu⟩))).1
   · -- Case 1: there is no critical family. Pick any `x ∈ t a` and delete it.
-    push_neg at hcrit
+    push Not at hcrit
     have hta : (t a).Nonempty := by
       have := hH {a} (singleton_subset_iff.mpr ha)
       rw [singleton_biUnion, card_singleton] at this
