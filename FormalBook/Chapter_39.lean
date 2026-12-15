@@ -5,6 +5,7 @@ Authors: Moritz Firsching
 -/
 module
 
+public import FormalBook.Ch39.Octahedron
 public import FormalBook.Ch39.Separation
 public import Mathlib.Data.Set.Card
 public import Mathlib.Data.Finset.Card
