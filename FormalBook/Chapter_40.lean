@@ -11,6 +11,7 @@ public import FormalBook.Ch40.Square
 public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.Combinatorics.Pigeonhole
 public import Mathlib.Basic.Real.Basic
+public import Mathlib.Data.Set.Card
 
 /-!
 # How to guard a museum
@@ -104,6 +105,49 @@ lemma Triangulated.card_face {T : Set (Finset V)} (h : Triangulated T) :
   | glue _ _ _ _ _ ih₁ ih₂ => exact fun t ht ↦ ht.elim (ih₁ t) (ih₂ t)
 
 variable {T : Set (Finset V)}
+
+/-- In a convex hall a guard at any point can see every other point. -/
+theorem convex_hall {P : Set Point} (h : Convex ℝ P) {g : Point} (hg : g ∈ P) :
+    ∀ z ∈ P, segment ℝ g z ⊆ P := fun _ hz ↦ h.segment_subset hg hz
+
+/-- A triangulation of a polygon with `n` corners has exactly `n - 2` faces. -/
+theorem Triangulated.face_count (h : Triangulated T) :
+    T.Finite ∧ (vertices T).Finite ∧ T.ncard + 2 = (vertices T).ncard := by
+  induction h with
+  | triangle t ht =>
+    have hv : vertices {t} = (t : Set V) := by ext; simp [vertices]
+    rw [hv]
+    exact ⟨Set.finite_singleton _, t.finite_toSet, by simp [ht]⟩
+  | @glue S T u v left right hs ht cut ihs iht =>
+    obtain ⟨fs, vs, es⟩ := ihs
+    obtain ⟨ft, vt, et⟩ := iht
+    have hu : vertices (S ∪ T) = vertices S ∪ vertices T := by
+      ext x
+      simp only [vertices, Set.mem_ofPred, Set.mem_union]
+      grind
+    have hi : vertices S ∩ vertices T = {u, v} := by
+      obtain ⟨_, s, hss, usu, vsv⟩ := hs
+      obtain ⟨_, t, htt, utu, vtv⟩ := ht
+      ext x
+      constructor
+      · exact fun hx ↦ cut x hx.1 hx.2
+      · rintro (rfl | rfl)
+        · exact ⟨⟨s, hss, usu⟩, ⟨t, htt, utu⟩⟩
+        · exact ⟨⟨s, hss, vsv⟩, ⟨t, htt, vtv⟩⟩
+    have hd : Disjoint S T := by
+      apply Set.disjoint_left.mpr
+      intro t hts htt
+      have ht' : (t : Set V) ⊆ vertices S ∩ vertices T :=
+        fun x hx ↦ ⟨⟨t, hts, hx⟩, ⟨t, htt, hx⟩⟩
+      have hle := Set.ncard_le_ncard ht' (vs.inter_of_left _)
+      rw [Set.ncard_coe_finset, left.card_face t hts, hi, Set.ncard_pair hs.1] at hle
+      omega
+    rw [hu]
+    refine ⟨fs.union ft, vs.union vt, ?_⟩
+    have hcard := Set.ncard_union_add_ncard_inter _ _ vs vt
+    rw [hi, Set.ncard_pair hs.1] at hcard
+    rw [Set.ncard_union_eq hd fs ft]
+    omega
 
 /-- A smallest color class meets every triangle. -/
 theorem Triangulated.guardsOn (h : Triangulated T) (s : Finset V)
