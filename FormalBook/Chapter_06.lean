@@ -8,7 +8,6 @@ module
 public import Mathlib.RingTheory.Polynomial.Cyclotomic.Basic
 import Mathlib.GroupTheory.ClassEquation
 import Mathlib.Algebra.GroupWithZero.Action.Center
-import Mathlib.RingTheory.Polynomial.Cyclotomic.Eval
 
 @[expose] public section
 
@@ -16,11 +15,9 @@ open Finset Subring Polynomial Complex BigOperators Nat
 /-!
 # Every finite division ring is a field
 
-This is a TODO in `RingTheory.IntegralDomain`.
-## TODO
-  - statement
-    - proof
-      - Roots of unity
+Formalization of Chapter 6 of *Proofs from THE BOOK* (Wedderburn's Little Theorem):
+every finite division ring is commutative, proved via the class equation,
+centralizer subspaces over the center, and cyclotomic polynomials.
 -/
 
 
@@ -65,31 +62,40 @@ lemma phi_div_2 (n : ℕ) (k : ℕ) (h₂ : k ∣ n) (h₃ : k < n) :
 
 variable {R : Type _}  [DecidableEq R] [DivisionRing R]
 
--- this is currently not needed, because we use Polynomial.sub_one_lt_natAbs_cyclotomic_eval,
--- TODO: add it later to stay close to the proof in the book.
-theorem h_lamb_gt_q_sub_one (q n : ℕ) (lamb : ℂ):
-  lamb ∈ (primitiveRoots n ℂ) → ‖(X - (C lamb)).eval (q : ℂ)‖ > (q - 1) := by
-  let a := lamb.re
-  let b := lamb.im
+/-- For every primitive `n`-th root of unity `lamb` with `1 < n` and every `q : ℕ`,
+    `|(X - lamb).eval q| > q - 1`. -/
+theorem h_lamb_gt_q_sub_one (q n : ℕ) (hn : 1 < n) (lamb : ℂ) :
+    lamb ∈ primitiveRoots n ℂ → ‖(X - C lamb).eval (q : ℂ)‖ > (q : ℝ) - 1 := by
   intro h
-  have h_lamb: lamb ≠ 1 := by sorry
-  have h_a_lt_one: ‖a‖ < 1 := by sorry
-  have h_ineq :
-      ‖((X - C lamb).eval (q : ℂ))‖^2 > ((q : ℝ) - 1)^2  := by
-    calc
-      _ = ‖q - lamb‖^2 := by simp
-        --simp only [eval_sub, eval_X, eval_C, norm_eq_abs]
-      _ = ‖(q : ℂ) - a - I*b‖^2 := by sorry
-      _ = ‖(q : ℂ) - a‖^2 + ‖b‖^2 := by sorry
-      _ = (q : ℝ)^2 - 2*‖a‖*q + ‖a‖^2 + ‖b‖^2 := by sorry
-      _ > ((q : ℝ) - 1)^2 := by sorry
-
-  have : 0 ≤ ((q : ℝ) - 1)^2 := sq_nonneg ((q : ℝ) - 1)
-  have g := (Real.sqrt_lt_sqrt_iff (sq_nonneg ((q : ℝ) - 1))).mpr (h_ineq)
-  have : Real.sqrt (((q:ℝ) - 1) ^ 2) = ((q : ℝ) - 1) := by sorry
-  rw [this, Real.sqrt_sq] at g
-  · exact g
-  · sorry
+  have hprim : IsPrimitiveRoot lamb n := (mem_primitiveRoots (by omega)).mp h
+  have h_norm : ‖lamb‖ = 1 := hprim.norm'_eq_one (by omega)
+  have h_ne_one : lamb ≠ 1 := hprim.ne_one (by omega)
+  simp only [eval_sub, eval_X, eval_C]
+  rcases Nat.eq_zero_or_pos q with rfl | hq
+  · simp only [Nat.cast_zero, zero_sub, norm_neg, h_norm]
+    norm_num
+  · have hnorm_sq : lamb.re ^ 2 + lamb.im ^ 2 = 1 := by
+      have hsq : Complex.normSq lamb = 1 := by
+        rw [Complex.normSq_eq_norm_sq, h_norm, one_pow]
+      rw [Complex.normSq_apply, ← sq, ← sq] at hsq
+      exact hsq
+    have h_re_lt : lamb.re < 1 := by
+      by_contra hnot
+      have hge : 1 ≤ lamb.re := not_lt.mp hnot
+      have hre : lamb.re = 1 := by nlinarith
+      have him : lamb.im = 0 := by nlinarith
+      exact h_ne_one (Complex.ext hre him)
+    have h_diff_sq : ‖(q : ℂ) - lamb‖ ^ 2 = ((q : ℝ) - lamb.re) ^ 2 + lamb.im ^ 2 := by
+      rw [← Complex.normSq_eq_norm_sq, Complex.normSq_apply]
+      simp only [sub_re, natCast_re, sub_im, natCast_im, zero_sub, mul_neg, neg_mul, neg_neg, sq]
+    have hq_pos : (0 : ℝ) < q := Nat.cast_pos.mpr hq
+    have hq_sub_nonneg : (0 : ℝ) ≤ (q : ℝ) - 1 := by
+      have : (1 : ℝ) ≤ q := by exact_mod_cast hq
+      linarith
+    have h_sq_gt : ((q : ℝ) - 1) ^ 2 < ‖(q : ℂ) - lamb‖ ^ 2 := by
+      rw [h_diff_sq]
+      nlinarith
+    nlinarith [norm_nonneg ((q : ℂ) - lamb)]
 
 lemma div_of_qpoly_div (k n q : ℕ) (hq : 1 < q) (hk : 0 < k) (hn : 0 < n)
     (H : q ^ k - 1 ∣ q ^ n - 1) : k ∣ n := by
@@ -177,162 +183,238 @@ lemma orbit_stabilizer [Fintype R] (A: ConjClasses Rˣ) [Fintype A.carrier] :
 
 section wedderburn
 
-theorem wedderburn (h: Fintype R): IsField R := by
-  -- Z is a finite field ...
-  let Z := center R
+/-- Nonzero elements of the centralizer of `a : Rˣ` in `R` correspond bijectively to
+    elements of the unit centralizer `Set.centralizer {a}` in `Rˣ`. -/
+private lemma card_centralizer_units_add_one (a : Rˣ)
+    [Fintype (Subalgebra.centralizer (Subring.center R) {(a : R)})]
+    [Fintype (Set.centralizer ({a} : Set Rˣ))] :
+    Fintype.card (Set.centralizer ({a} : Set Rˣ)) + 1 =
+      Fintype.card (Subalgebra.centralizer (Subring.center R) {(a : R)}) := by
+  let C := Subalgebra.centralizer (Subring.center R) {(a : R)}
+  let e : Option (Set.centralizer ({a} : Set Rˣ)) ≃ C := {
+    toFun := fun
+      | none => 0
+      | some u => ⟨(u.1 : R), fun b hb => by
+          rw [Set.mem_singleton_iff.mp hb]
+          exact congrArg Units.val (u.2 a rfl)⟩
+    invFun := fun x =>
+      if hx : (x : R) = 0 then none
+      else some ⟨Units.mk0 (x : R) hx, fun b hb => by
+        rw [Set.mem_singleton_iff.mp hb]
+        exact Units.ext (x.2 (a : R) rfl)⟩
+    left_inv := fun
+      | none => by simp
+      | some u => by
+        simp only [Units.ne_zero, ↓reduceDIte, Option.some.injEq]
+        ext
+        simp
+    right_inv := fun x => by
+      by_cases hx : (x : R) = 0
+      · simp only [hx, ↓reduceDIte]; exact Subtype.ext hx.symm
+      · simp only [hx, ↓reduceDIte]; exact Subtype.ext (by simp)
+  }
+  rw [← Fintype.card_option]
+  exact Fintype.card_congr e
 
-  -- .. and we can view R as a vector space of dimension n over R
-  obtain ⟨n, h_card⟩ := VectorSpace.card_fintype Z R
+/-- If `a : Rˣ` is not central, its centralizer is a proper subalgebra of `R`. -/
+private lemma centralizer_card_lt [Fintype R] {a : Rˣ}
+    (ha : a ∉ Subgroup.center Rˣ)
+    [Fintype (Subalgebra.centralizer (Subring.center R) {(a : R)})] :
+    Fintype.card (Subalgebra.centralizer (Subring.center R) {(a : R)}) < Fintype.card R := by
+  rw [Subgroup.mem_center_iff] at ha
+  have hne : ∃ g : Rˣ, g * a ≠ a * g := by
+    by_contra hall
+    exact ha fun g => by_contra fun h => hall ⟨g, h⟩
+  obtain ⟨g, hg⟩ := hne
+  have hnotmem : (g : R) ∉ Subalgebra.centralizer (Subring.center R) {(a : R)} := by
+    intro hmem
+    exact hg (Units.ext (hmem (a : R) rfl).symm)
+  refine Fintype.card_lt_of_injective_not_surjective Subtype.val Subtype.val_injective ?_
+  intro hsurj
+  obtain ⟨x, hx⟩ := hsurj (g : R)
+  rw [← hx] at hnotmem
+  exact hnotmem x.2
 
-  have H : (∃ x y : R, x ≠ y) := by exact exists_pair_ne R
+/-- Every noncentral conjugacy class `A` in `Rˣ` has centralizer of dimension `m` over `Z`
+    with `0 < m < n`, `m ∣ n`, and `|A| * (q^m - 1) = q^n - 1`. -/
+private lemma noncenter_centralizer_dim [Fintype R] {n : ℕ}
+    (h_card : Fintype.card R = Fintype.card (Subring.center R) ^ n) (hn : 0 < n)
+    {A : ConjClasses Rˣ} (hA : A ∈ ConjClasses.noncenter Rˣ) :
+    ∃ m : ℕ, 0 < m ∧ m < n ∧ m ∣ n ∧
+      (Fintype.card A.carrier) * (Fintype.card (Subring.center R) ^ m - 1) =
+        Fintype.card (Subring.center R) ^ n - 1 := by
+  classical
+  set q := Fintype.card (Subring.center R)
+  have hq : 1 < q := Fintype.one_lt_card_iff.mpr (exists_pair_ne (Subring.center R))
+  let a : Rˣ := (ConjClasses.exists_rep A).choose
+  have ha : ConjClasses.mk a = A := (ConjClasses.exists_rep A).choose_spec
+  let C := Subalgebra.centralizer (Subring.center R) {(a : R)}
+  obtain ⟨m, hm_card⟩ := VectorSpace.card_fintype (Subring.center R) C
+  have hm_pos : 0 < m := by
+    by_contra hm0
+    have hm_eq : m = 0 := by omega
+    rw [hm_eq, pow_zero] at hm_card
+    have hgt : 1 < Fintype.card C := Fintype.one_lt_card
+    omega
+  have ha_not_center : a ∉ Subgroup.center Rˣ := fun hc => by
+    have hnc : ConjClasses.mk a ∈ (ConjClasses.noncenter Rˣ)ᶜ :=
+      (ConjClasses.mk_bijOn Rˣ).mapsTo hc
+    rw [ha] at hnc
+    exact hnc hA
+  have hm_lt : m < n := by
+    have hlt_card : Fintype.card C < Fintype.card R := centralizer_card_lt ha_not_center
+    rw [hm_card, h_card] at hlt_card
+    exact (Nat.pow_lt_pow_iff_right hq).mp hlt_card
+  have h_cent : Fintype.card (Set.centralizer ({a} : Set Rˣ)) = q ^ m - 1 := by
+    have h1 : Fintype.card (Set.centralizer ({a} : Set Rˣ)) + 1 = q ^ m := by
+      rw [card_centralizer_units_add_one a, hm_card]
+    omega
+  have h_R : Fintype.card Rˣ = q ^ n - 1 := by
+    have h1 : Fintype.card Rˣ + 1 = q ^ n := by
+      rw [← Fintype.card_eq_card_units_add_one R, h_card]
+    omega
+  have horb : (Fintype.card A.carrier) * (q ^ m - 1) = q ^ n - 1 := by
+    have h := orbit_stabilizer A
+    rw [h_R] at h
+    convert h.symm using 2
+    exact h_cent.symm
+  have hdvd : m ∣ n :=
+    div_of_qpoly_div m n q hq hm_pos hn ⟨Fintype.card A.carrier, by rw [mul_comm, horb]⟩
+  exact ⟨m, hm_pos, hm_lt, hdvd, horb⟩
 
-  have h_n : n ≠ 0 := by
-    by_contra h
-    subst h
-    simp only [_root_.pow_zero] at h_card
-    rcases H with ⟨x, y, H⟩
-    absurd H
-    exact Fintype.card_le_one_iff.mp (Nat.le_of_eq h_card) x y
-
-  set q := Fintype.card Z
-
-  -- conjugacy classes with more than one element
-  -- indexed from 1 to t in the book, here we use "S".
-  have finclassa: ∀ (A : ConjClasses Rˣ), Fintype ↑(ConjClasses.carrier A) :=
-    fun _ ↦ ConjClasses.instFintypeElemCarrier
-
-  have : ∀ (A :  ConjClasses Rˣ), Fintype ↑(Set.centralizer {Quotient.out A}) :=
-    fun _ ↦ setFintype (Set.centralizer {Quotient.out _})
-
-  let fintypea : ∀ (A :  ConjClasses Rˣ), Fintype ↑{A |
-      have := finclassa A; Fintype.card ↑(ConjClasses.carrier A) > 1} :=
-        fun A ↦
-          setFintype {A | have := finclassa A; Fintype.card ↑(ConjClasses.carrier A) > 1}
-
-  have : Fintype ↑{A |
-      have := finclassa A;  Fintype.card ↑(ConjClasses.carrier A) > 1} :=
-    setFintype {A |
-                  have := finclassa A;
-                  Fintype.card ↑(ConjClasses.carrier A) > 1}
-
-  let S' := ConjClasses.noncenter Rˣ
-  have : Fintype S' := Fintype.ofFinite ↑S'
-  let S := S'.toFinset
-  --This was wrong: n_k should be the dimension of the centralizer( in `R`), not the cardinality
-  let n_k : S' → ℕ := sorry -- fun A => Fintype.card
-    --(Set.centralizer ({(Quotient.out' (A : ConjClasses Rˣ))} : Set Rˣ))
-
-  have h_R: Fintype.card Rˣ = q ^ n - 1 := by
-    have : Fintype.card Rˣ + 1 = Fintype.card R := (Fintype.card_eq_card_units_add_one R).symm
-    rw [← h_card, ← this]
-    simp only [add_tsub_cancel_right]
-
-  have h_Z : Fintype.card Zˣ = q - 1 := by
-    have h : Fintype.card Zˣ + 1 = Fintype.card Z := (Fintype.card_eq_card_units_add_one _).symm
-    have : Fintype.card Z = q := rfl
-    rw [← this, ← h]
-    simp only [add_tsub_cancel_right]
-
-  --class  formula (1)
-
-  have H1:= (Group.card_center_add_sum_card_noncenter_eq_card Rˣ).symm
-  let e := Subgroup.centerUnitsEquivUnitsCenter R
-  --Note: This is fishy, it seems like it's just tautological
-  let f : { x // x ∈ Submonoid.center R }ˣ ≃ { x // x ∈ Z }ˣ :=
-      Equiv.inv { x // x ∈ Submonoid.center R }ˣ
-  rw [h_R, Fintype.card_congr (e.toEquiv.trans f), h_Z] at H1
-
-  -- Orbit stabilizer formula for non-singleton conjugacy classes
-  have : ∀ A : S', (Fintype.card <| ConjClasses.carrier (A : ConjClasses Rˣ)) * (q ^ (n_k A) - 1)
-      = q ^ n - 1 := by
-    sorry
-
-  have h1 : (q ^ n - 1) = q - 1  + ∑ A : S', (q ^ n - 1) / (q ^ (n_k A) - 1) := by
-    convert H1
-    sorry
-  have hZ : Nonempty <| @Subtype R fun x => x ∈ Z := Zero.instNonempty
-  have hq_pow_pos : ∀ m,  1 ≤ q ^ m := fun m ↦ one_le_pow m q Fintype.card_pos
-
-  have h_n_k_A_dvd: ∀ A : S', (n_k A ∣ n) := by sorry
-  --rest of proof
-  have h_phi_dvd_q_sub_one : (phi n).eval (q : ℤ) ∣ (((q - (1 : ℕ)) : ℕ ) : ℤ) := by
-    have hq : q = (Fintype.card { x // x ∈ center R }) := by rfl
-    have h₁_dvd : (phi n).eval (q : ℤ) ∣ ((X : ℤ[X])  ^ n - 1).eval (q : ℤ)  := by
-      exact eval_dvd <| phi_dvd n
-    have h₂_dvd :
-        (phi n).eval (q : ℤ) ∣ ∑ A : S', (((q ^ n - 1) : ℕ):ℤ) / ((q ^ (n_k A) - 1) : ℕ):= by
-      refine Finset.dvd_sum fun A hs ↦ (Int.dvd_div_of_mul_dvd ?_)
-      have h_one_neq: 1 ≠ n_k A := by sorry
-      have h_k_n_lt_n: n_k A < n := by sorry
-      have h_noneval := phi_div_2 n (n_k A) (h_n_k_A_dvd A) h_k_n_lt_n
-      have := @eval_dvd ℤ _ _ _ q h_noneval
-      simp only [eval_mul, eval_sub, eval_pow, eval_X, eval_one] at this
-      rw [← hq] at *
-      have h_cast_nk : (((q ^ (n_k A) - 1 : ℕ) : ℤ)) = (q : ℤ) ^ (n_k A) - 1 :=
-        Nat.cast_sub (hq_pow_pos (n_k A))
-      have h_cast_n : (((q ^ n - 1 : ℕ) : ℤ)) = (q : ℤ) ^ n - 1 :=
-        Nat.cast_sub (hq_pow_pos n)
-      rw [h_cast_nk, h_cast_n]
-      exact this
-    simp only [eval_sub, eval_pow, eval_X, eval_one] at h₁_dvd
-    have h1' :  (((q:ℤ) ^ n - (1 : ℕ)) : ℤ) =
-        ((q - (1 :ℕ) : ℕ):ℤ) + ∑ A : S', (q ^ n - 1) / (q ^ (n_k A) - 1) := by
-      have : ((q ^ n - 1 : ℕ) : ℤ ) = (q - 1 + ∑ A : S', (q ^ n - 1) / (q ^ n_k A - 1) : ℕ) :=
-        congrArg Nat.cast h1
-      rw [cast_add] at this
-      rw [← this]
-      simp [hq_pow_pos n]
-    --rw [hq] at h1'
-    norm_num at h1'
-    simp [h1'] at h₁_dvd
-    refine (Int.dvd_add_left h₂_dvd).mp ?_
-    convert h₁_dvd
-
-  by_contra
-
-  have g : Polynomial.map (Int.castRingHom ℂ) (phi n) =
-      ∏ lamb ∈ (primitiveRoots n ℂ), (X - C lamb) := by
+/-- The product bound `|Φₙ(q)| > q - 1` for `n > 1` and `q ≥ 2`, deduced directly from
+    `h_lamb_gt_q_sub_one` following the book's proof. -/
+private lemma natAbs_phi_eval_gt (q n : ℕ) (hq : 2 ≤ q) (hn : 1 < n) :
+    ((phi n).eval (q : ℤ)).natAbs > q - 1 := by
+  have hn0 : n ≠ 0 := by omega
+  have hmap : Polynomial.map (Int.castRingHom ℂ) (phi n) =
+      ∏ lamb ∈ primitiveRoots n ℂ, (X - C lamb) := by
     dsimp only [phi]
-    simp only [map_cyclotomic]
-    have := isPrimitiveRoot_exp n h_n
-    rw [cyclotomic_eq_prod_X_sub_primitiveRoots this]
+    rw [map_cyclotomic]
+    exact cyclotomic_eq_prod_X_sub_primitiveRoots (isPrimitiveRoot_exp n hn0)
+  have heval : (((phi n).eval (q : ℤ) : ℤ) : ℂ) =
+      ∏ lamb ∈ primitiveRoots n ℂ, (X - C lamb).eval (q : ℂ) := by
+    have hqcast : (Int.castRingHom ℂ) (q : ℤ) = (q : ℂ) := by
+      simp only [Int.coe_castRingHom, Int.cast_natCast]
+    have h1 := congrArg (Polynomial.eval (q : ℂ)) hmap
+    rw [← hqcast, Polynomial.eval_map_apply, hqcast, eval_prod] at h1
+    simp only [Int.coe_castRingHom] at h1
+    exact h1
+  have hnorm : (((phi n).eval (q : ℤ)).natAbs : ℝ) =
+      ∏ lamb ∈ primitiveRoots n ℂ, ‖(X - C lamb).eval (q : ℂ)‖ := by
+    have h1 := congrArg norm heval
+    rw [Complex.norm_intCast, ← Int.cast_abs, Int.abs_eq_natAbs, Int.cast_natCast,
+      norm_prod] at h1
+    exact h1
+  have hne : (primitiveRoots n ℂ).Nonempty :=
+    ⟨Complex.exp (2 * Real.pi * Complex.I / n),
+      (mem_primitiveRoots (by omega)).mpr (isPrimitiveRoot_exp n hn0)⟩
+  have hq1 : (1 : ℝ) ≤ (q : ℝ) - 1 := by
+    have : (2 : ℝ) ≤ q := by exact_mod_cast hq
+    linarith
+  have hprod_gt : ∏ _lamb ∈ primitiveRoots n ℂ, ((q : ℝ) - 1) <
+      ∏ lamb ∈ primitiveRoots n ℂ, ‖(X - C lamb).eval (q : ℂ)‖ :=
+    Finset.prod_lt_prod_of_nonempty₀ (fun _ _ => by linarith)
+      (fun lamb hl => h_lamb_gt_q_sub_one q n hn lamb hl) hne
+  have hprod_ge : (q : ℝ) - 1 ≤ ∏ _lamb ∈ primitiveRoots n ℂ, ((q : ℝ) - 1) := by
+    rw [Finset.prod_const]
+    exact le_self_pow₀ hq1 (Finset.card_ne_zero.mpr hne)
+  have hreal : ((q - 1 : ℕ) : ℝ) < (((phi n).eval (q : ℤ)).natAbs : ℝ) := by
+    rw [hnorm, Nat.cast_sub (by omega), Nat.cast_one]
+    linarith
+  exact_mod_cast hreal
 
-  have : 2 ≤ q := Fintype.one_lt_card_iff.mpr (exists_pair_ne { x // x ∈ Z })
-  -- here the book uses h_lamb_gt_q_sub_one from above
-  have h_gt : ((cyclotomic n ℤ).eval ↑q).natAbs > q - 1 := by
-    have hn : 1 < n := by
-      sorry
-    have hq : q ≠ 1 := by exact Nat.ne_of_gt this
-    exact Polynomial.sub_one_lt_natAbs_cyclotomic_eval hn hq
+/-- For each noncentral conjugacy class `A`, `Φₙ(q)` divides `|A|`. -/
+private lemma phi_eval_dvd_noncenter_card [Fintype R] {n : ℕ}
+    (h_card : Fintype.card R = Fintype.card (Subring.center R) ^ n) (hn : 0 < n)
+    {A : ConjClasses Rˣ} (hA : A ∈ ConjClasses.noncenter Rˣ) :
+    (phi n).eval (Fintype.card (Subring.center R) : ℤ) ∣ (Fintype.card A.carrier : ℤ) := by
+  set q := Fintype.card (Subring.center R) with hq_def
+  have hq : 1 < q := Fintype.one_lt_card_iff.mpr (exists_pair_ne (Subring.center R))
+  obtain ⟨m, hm_pos, hm_lt, hm_dvd, horb⟩ := noncenter_centralizer_dim h_card hn hA
+  rw [← hq_def] at horb
+  have hdvd_poly := eval_dvd (x := (q : ℤ)) (phi_div_2 n m hm_dvd hm_lt)
+  simp only [eval_mul, eval_sub, eval_pow, eval_X, eval_one] at hdvd_poly
+  have hcast_orb : ((q : ℤ) ^ m - 1) * (Fintype.card A.carrier : ℤ) = (q : ℤ) ^ n - 1 := by
+    have hq_pow : ∀ k, 1 ≤ q ^ k := fun k => one_le_pow k q (by omega)
+    have h := congrArg (Nat.cast (R := ℤ)) horb
+    simp only [Nat.cast_mul, Nat.cast_sub (hq_pow m), Nat.cast_sub (hq_pow n),
+      Nat.cast_pow, Nat.cast_one] at h
+    linarith
+  rw [← hcast_orb] at hdvd_poly
+  have hqm_ne : (q : ℤ) ^ m - 1 ≠ 0 := by
+    have h1 : 1 < q ^ m := one_lt_pow₀ hq (by omega)
+    have h2 : (1 : ℤ) < (q : ℤ) ^ m := by exact_mod_cast h1
+    omega
+  exact (mul_dvd_mul_iff_left hqm_ne).mp hdvd_poly
 
-  have h_q_sub_one : 0 ≠ (q : ℤ) - 1 := by
-    have h1 : (q : ℤ) - 1 = (q - 1 : ℕ) := by
-      rw [Int.ofNat_sub $ le_of_lt this]
-      norm_num
-    rw [h1]
-    exact_mod_cast Nat.ne_of_lt <| Nat.sub_pos_of_lt this
+/-- The class equation for `Rˣ` cast to `ℤ`. -/
+private lemma class_eq_int [Fintype R] [Fintype (ConjClasses.noncenter Rˣ)]
+    [∀ A : ConjClasses Rˣ, Fintype A.carrier] {n : ℕ}
+    (h_card : Fintype.card R = Fintype.card (Subring.center R) ^ n) :
+    let q := Fintype.card (Subring.center R)
+    ((q : ℤ) - 1) + ∑ A ∈ (ConjClasses.noncenter Rˣ).toFinset,
+      (Fintype.card A.carrier : ℤ) = (q : ℤ) ^ n - 1 := by
+  classical
+  intro q
+  have hq : 1 ≤ q :=
+    Nat.le_of_lt (Fintype.one_lt_card_iff.mpr (exists_pair_ne (Subring.center R)))
+  have h_R : Fintype.card Rˣ = q ^ n - 1 := by
+    have h1 : Fintype.card Rˣ + 1 = q ^ n := by
+      rw [← Fintype.card_eq_card_units_add_one R, h_card]
+    omega
+  have h_Z : Fintype.card (Subgroup.center Rˣ) = q - 1 := by
+    have h1 : Fintype.card (Subring.center R)ˣ + 1 = q :=
+      (Fintype.card_eq_card_units_add_one (Subring.center R)).symm
+    have heq : Fintype.card (Subgroup.center Rˣ) = Fintype.card (Subring.center R)ˣ :=
+      Fintype.card_congr (Subgroup.centerUnitsEquivUnitsCenter R).toEquiv
+    omega
+  have hclass := Group.card_center_add_sum_card_noncenter_eq_card Rˣ
+  rw [h_Z, h_R] at hclass
+  have h1 := congrArg (Nat.cast (R := ℤ)) hclass
+  simp only [Nat.cast_add, Nat.cast_sub hq, Nat.cast_sub (one_le_pow n q hq),
+    Nat.cast_pow, Nat.cast_one, Nat.cast_sum, Set.toFinset_card] at h1
+  exact h1
 
-  have hq_eq : (q : ℤ) - 1 = (q - 1 : ℕ) := by
-    have : 1 ≤ q := Fintype.card_pos
-    simp [this]
-
-  rw [← hq_eq] at h_phi_dvd_q_sub_one
-
-  have : 1 ≤ Fintype.card { x // x ∈ center R } :=
-    Fintype.card_pos_iff.mpr (⟨1, Subring.one_mem (center R)⟩)
-  have h_q : |((q : ℤ) - 1)| = q - 1 := by
-    norm_num
-    exact this
-  have h_norm := le_abs_of_dvd h_q_sub_one h_phi_dvd_q_sub_one
-  rw [h_q] at h_norm
-
-  refine' not_le_of_gt h_gt _
-  have : (q - 1 : ℕ) = (q : ℤ) - 1 := Int.natCast_pred_of_pos this
-  rw [← this] at h_norm
-  have : Int.natAbs (eval (↑q) (cyclotomic n ℤ)) = |eval (↑q) (phi n)| := by
-    simp only [Int.natCast_natAbs]
-    rfl
-  rw [← this] at h_norm
-  exact_mod_cast h_norm
+/-- **Wedderburn's Little Theorem**: every finite division ring is a field. -/
+theorem wedderburn (h : Fintype R) : IsField R := by
+  classical
+  let Z := Subring.center R
+  obtain ⟨n, h_card⟩ := VectorSpace.card_fintype Z R
+  set q := Fintype.card Z
+  have hq : 2 ≤ q := Fintype.one_lt_card_iff.mpr (exists_pair_ne Z)
+  have hn_pos : 0 < n := by
+    by_contra hn0
+    have h0 : n = 0 := by omega
+    rw [h0, pow_zero] at h_card
+    obtain ⟨x, y, hxy⟩ := exists_pair_ne R
+    exact hxy (Fintype.card_le_one_iff.mp (Nat.le_of_eq h_card) x y)
+  by_cases hn1 : n = 1
+  · rw [hn1, pow_one] at h_card
+    have hsurj : Function.Surjective (Subtype.val : Z → R) :=
+      (Fintype.bijective_iff_injective_and_card _).mpr ⟨Subtype.val_injective, h_card.symm⟩ |>.2
+    refine ⟨exists_pair_ne R, fun a b => ?_, fun {a} ha => ⟨a⁻¹, mul_inv_cancel₀ ha⟩⟩
+    obtain ⟨za, rfl⟩ := hsurj a
+    exact (Subring.mem_center_iff.mp za.2 b).symm
+  · have hn_gt : 1 < n := by omega
+    have hclass_int := class_eq_int h_card
+    have hdvd_qn : (phi n).eval (q : ℤ) ∣ (q : ℤ) ^ n - 1 := by
+      have h1 := eval_dvd (x := (q : ℤ)) (phi_dvd n)
+      rw [eval_sub, eval_pow, eval_X, eval_one] at h1
+      exact h1
+    have hdvd_sum : (phi n).eval (q : ℤ) ∣
+        ∑ A ∈ (ConjClasses.noncenter Rˣ).toFinset, (Fintype.card A.carrier : ℤ) :=
+      Finset.dvd_sum fun A hA =>
+        phi_eval_dvd_noncenter_card h_card hn_pos (Set.mem_toFinset.mp hA)
+    have hdvd_q1 : (phi n).eval (q : ℤ) ∣ (q : ℤ) - 1 := by
+      rw [← hclass_int] at hdvd_qn
+      exact (Int.dvd_add_left hdvd_sum).mp hdvd_qn
+    have hle := le_abs_of_dvd (by omega : (0 : ℤ) ≠ (q : ℤ) - 1) hdvd_q1
+    have hgt := natAbs_phi_eval_gt q n hq hn_gt
+    have habs : |(phi n).eval (q : ℤ)| = (((phi n).eval (q : ℤ)).natAbs : ℤ) :=
+      Int.abs_eq_natAbs _
+    have hq_abs : |(q : ℤ) - 1| = (q : ℤ) - 1 := abs_of_nonneg (by omega)
+    rw [habs, hq_abs] at hle
+    omega
 
 end wedderburn
