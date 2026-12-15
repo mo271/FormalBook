@@ -3,6 +3,7 @@ Authors: Matteo Del Vecchio, Aristotle (Harmonic)
 -/
 module
 
+public import Mathlib.Algebra.Order.Field.Rat
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 public import Mathlib.RingTheory.MvPolynomial.Homogeneous
 import Mathlib.Data.Nat.Factorial.BigOperators
@@ -531,3 +532,39 @@ theorem theorem_35_3' {F : Type*} [Field F] [Fintype F] [DecidableEq F] {n : ℕ
     {K : Set (Fin n → F)} (hK : IsKakeyaSet F K) :
     (Fintype.card F)^n ≤ (@Set.toFinset _ K (Fintype.ofFinite ↑K)).card * Nat.factorial n :=
       (le_binom_sum (Fintype.card F) n).trans ( Nat.mul_le_mul_right _ ( theorem_35_3 hK ) )
+
+namespace chapter35
+
+/-- In dimension one the direction `1` alone already covers the whole space. -/
+theorem kakeya_one_iff {F : Type*} [Field F] {K : Set (Fin 1 → F)} :
+    IsKakeyaSet F K ↔ K = Set.univ := by
+  constructor
+  · intro h
+    obtain ⟨w, hw⟩ :=
+      h (fun _ ↦ 1) (fun e ↦ one_ne_zero (congrFun e 0))
+    refine Set.eq_univ_of_forall fun x ↦ ?_
+    have he : w + (x 0 - w 0) • (fun _ : Fin 1 ↦ (1 : F)) = x := by
+      funext i
+      rw [Subsingleton.elim i 0]
+      simp
+    rw [← he]
+    exact hw _
+  · rintro rfl v _
+    exact ⟨0, fun _ ↦ Set.mem_univ _⟩
+
+/-- Wolff's finite-field question. The constant `1 / n!` is chosen before the field. -/
+theorem finite_kakeya (n : ℕ) [NeZero n] :
+    ∃ c : ℚ, 0 < c ∧ ∀ (F : Type*) [Field F] [Fintype F] (K : Set (Fin n → F)),
+      IsKakeyaSet F K → c * (Fintype.card F : ℚ) ^ n ≤ Nat.card K := by
+  classical
+  have hn : (0 : ℚ) < n.factorial := by exact_mod_cast n.factorial_pos
+  refine ⟨1 / n.factorial, one_div_pos.mpr hn, ?_⟩
+  intro F _ _ K hK
+  rw [div_mul_eq_mul_div, one_mul, div_le_iff₀ hn]
+  have h := theorem_35_3' hK
+  let _ := Fintype.ofFinite K
+  rw [Set.toFinset_card] at h
+  rw [Nat.card_eq_fintype_card]
+  exact_mod_cast h
+
+end chapter35
