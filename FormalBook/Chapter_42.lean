@@ -1203,4 +1203,144 @@ theorem pentagon_bit_rates :
   norm_num [h]
   linarith
 
+/-!
+## An explicit code for the heptagon
+
+The lower bound in the margin of p. 299 uses the construction of Mathew and
+Östergård, *New Lower Bounds for the Shannon Capacity of Odd Cycles*,
+[Appendix](https://arxiv.org/abs/1504.01472). Reflecting the fourth coordinate
+changes the generator to (0, 1, 1, 2, 1). We sort the resulting representatives
+and omit the trailing zero. The last coordinate restricts any possible collision
+to three relative shifts, so we can verify separation one orbit at a time.
+-/
+
+namespace Heptagon
+
+private abbrev Rep := Fin 7 × Fin 7 × Fin 7 × Fin 7
+
+private def reps : List Rep :=
+  [ (0, 0, 2, 5), (0, 0, 6, 1), (0, 2, 1, 5), (0, 3, 3, 5), (0, 3, 6, 2),
+    (0, 5, 2, 6), (0, 5, 6, 1), (1, 0, 5, 3), (1, 1, 1, 1), (1, 1, 4, 5),
+    (1, 2, 4, 3), (1, 3, 0, 0), (1, 5, 3, 4), (1, 5, 5, 4), (1, 6, 1, 1),
+    (2, 0, 2, 6), (2, 1, 0, 3), (2, 3, 2, 0), (2, 3, 3, 5), (2, 3, 6, 3),
+    (2, 5, 2, 6), (2, 5, 6, 2), (3, 1, 1, 1), (3, 1, 4, 6), (3, 3, 0, 1),
+    (3, 4, 5, 5), (3, 6, 1, 2), (3, 6, 5, 5), (4, 0, 0, 4), (4, 0, 3, 2),
+    (4, 2, 3, 1), (4, 2, 6, 4), (4, 4, 2, 1), (4, 4, 4, 1), (4, 5, 0, 5),
+    (4, 6, 4, 0), (5, 1, 2, 4), (5, 1, 5, 0), (5, 3, 1, 4), (5, 3, 5, 6),
+    (5, 5, 1, 3), (5, 6, 6, 0), (6, 0, 1, 0), (6, 0, 5, 3), (6, 2, 0, 0),
+    (6, 2, 4, 2), (6, 4, 0, 6), (6, 4, 3, 3), (6, 5, 5, 3), (6, 6, 3, 3)]
+
+private def word (p : Rep × Fin 7) : Fin 5 → Fin 7 :=
+  let (a, b, c, d) := p.1
+  let t := p.2
+  ![a, b + t, c + t, d + (t + t), t]
+
+/-- A difference of zero or one step around the heptagon. -/
+private def near (a : Fin 7) : Bool := decide (a.val % 6 ≤ 1)
+
+private def collision (r s : Rep) (t : Fin 7) : Bool :=
+  near (r.1 - s.1) && near (r.2.1 - s.2.1 + t) && near (r.2.2.1 - s.2.2.1 + t) &&
+    near (r.2.2.2 - s.2.2.2 + (t + t))
+
+private def checkPair (r s : Rep) : Bool :=
+  (!collision r s 0 || decide (r = s)) && !collision r s 1 && !collision r s 6
+
+set_option maxHeartbeats 4000000 in
+private theorem certificate : reps.all (fun r ↦ reps.all (checkPair r)) = true := by
+  decide +kernel
+
+private theorem distinct : reps.Nodup := by decide +kernel
+
+private lemma near_iff (a b : Fin 7) :
+    near (a - b) = true ↔ a = b ∨ (cycleGraph 7).Adj a b := by
+  revert a b
+  decide
+
+private lemma shifts : ∀ a : Fin 7, near a = true → a = 0 ∨ a = 1 ∨ a = 6 := by
+  decide
+
+private lemma separated {rs : List Rep} (test : rs.all (fun r ↦ rs.all (checkPair r)) = true)
+    {p q : Rep × Fin 7} (hp : p.1 ∈ rs) (hq : q.1 ∈ rs)
+    (h : ∀ i, word p i = word q i ∨ (cycleGraph 7).Adj (word p i) (word q i)) :
+    p = q := by
+  have hc := List.all_eq_true.mp (List.all_eq_true.mp test _ hp) _ hq
+  have hn (i : Fin 5) := (near_iff _ _).mpr (h i)
+  have ht : near (p.2 - q.2) = true := hn 4
+  have he : collision p.1 q.1 (p.2 - q.2) = true := by
+    simp only [collision, Bool.and_eq_true]
+    refine ⟨⟨⟨hn 0, ?_⟩, ?_⟩, ?_⟩
+    · rw [sub_add_sub_comm]
+      exact hn 1
+    · rw [sub_add_sub_comm]
+      exact hn 2
+    · rw [sub_add_sub_comm p.2 q.2, sub_add_sub_comm]
+      exact hn 3
+  rcases shifts _ ht with ht | ht | ht <;> rw [ht] at he <;> simp [checkPair, he] at hc
+  exact Prod.ext hc.1.1 (sub_eq_zero.mp ht)
+
+private theorem packing (rs : List Rep) (nodup : rs.Nodup)
+    (test : rs.all (fun r ↦ rs.all (checkPair r)) = true) :
+    rs.length * 7 ≤ (confusionPower (cycleGraph 7) 5).indepNum := by
+  let D := rs.toFinset ×ˢ (univ : Finset (Fin 7))
+  have mem {p : Rep × Fin 7} (hp : p ∈ D) : p.1 ∈ rs :=
+    List.mem_toFinset.mp (mem_product.mp hp).1
+  have hinj : Set.InjOn word D := by
+    intro p hp q hq he
+    exact separated test (mem hp) (mem hq) (fun i ↦ Or.inl (congrFun he i))
+  have hs : (confusionPower (cycleGraph 7) 5).IsIndepSet (D.image word) := by
+    intro x hx y hy hne h
+    obtain ⟨p, hp, rfl⟩ := mem_image.mp hx
+    obtain ⟨q, hq, rfl⟩ := mem_image.mp hy
+    exact hne (congrArg word (separated test (mem hp) (mem hq) h.2))
+  have hc := hs.card_le_indepNum
+  rw [card_image_of_injOn hinj, card_product, List.toFinset_card_of_nodup nodup,
+    card_univ, Fintype.card_fin] at hc
+  exact hc
+
+/-- Fifty disjoint orbits of size seven in the fifth strong power. -/
+theorem heptagon_code : 350 ≤ (confusionPower (cycleGraph 7) 5).indepNum :=
+  packing reps distinct certificate
+
+/-- The lower bound quoted on page 299. -/
+theorem heptagon_lower_bound : (350 : ℝ) ^ (5 : ℝ)⁻¹ ≤ capacity (cycleGraph 7) := by
+  simpa using le_capacity_of_le_indepNum (by decide : 5 ≠ 0) heptagon_code
+
+/-- The strict decimal estimate in the book, expressed with exact rationals. -/
+theorem heptagon_decimal : (32271 : ℝ) / 10000 < capacity (cycleGraph 7) := by
+  apply lt_of_lt_of_le _ heptagon_lower_bound
+  have h := Real.rpow_lt_rpow (by norm_num : (0 : ℝ) ≤ (32271 / 10000 : ℝ) ^ 5)
+    (by norm_num : (32271 / 10000 : ℝ) ^ 5 < 350) (by norm_num : (0 : ℝ) < (5 : ℝ)⁻¹)
+  have he : ((32271 / 10000 : ℝ) ^ 5) ^ (5 : ℝ)⁻¹ = (32271 / 10000 : ℝ) := by
+    simpa using Real.pow_rpow_inv_natCast (by norm_num : (0 : ℝ) ≤ 32271 / 10000)
+      (by decide : 5 ≠ 0)
+  rwa [he] at h
+
+/-- Certify the rounding in the upper bound without floating-point computations. -/
+theorem heptagon_decimal_upper : capacity (cycleGraph 7) < (33177 : ℝ) / 10000 := by
+  let c := cos (π / 7)
+  have hc : 0 < c := by
+    apply cos_pos_of_mem_Ioo
+    constructor <;> linarith [pi_pos]
+  have hpoly : 8 * c ^ 3 - 4 * c ^ 2 - 4 * c + 1 = 0 := by
+    have e : cos (2 * (2 * (π / 7))) = -cos (3 * (π / 7)) := by
+      rw [← cos_pi_sub]
+      congr 1
+      ring
+    rw [cos_two_mul, cos_two_mul, cos_three_mul] at e
+    apply (mul_eq_zero.mp (show (c + 1) * (8 * c ^ 3 - 4 * c ^ 2 - 4 * c + 1) = 0 by
+      unfold c
+      linear_combination e)).resolve_left (by positivity)
+  have hlt : c < 90098 / 100000 := by
+    by_contra! h
+    have hd := sub_nonneg.mpr h
+    linarith only [hpoly, hd, sq_nonneg (c - 90098 / 100000), pow_nonneg hd 3]
+  have hu := capacity_odd_cycleGraph_le (by decide : 3 ≤ 7) (by decide)
+  norm_num only [Nat.cast_ofNat] at hu
+  refine lt_of_le_of_lt hu ?_
+  change (7 : ℝ) / (1 + c⁻¹) < 33177 / 10000
+  rw [div_lt_iff₀ (by positivity)]
+  field_simp
+  linarith
+
+end Heptagon
 end chapter42
