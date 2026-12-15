@@ -5,6 +5,7 @@ Authors: Moritz Firsching, AItoBit
 -/
 module
 
+public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Complex
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.Analysis.Matrix.PosDef
@@ -1176,4 +1177,30 @@ theorem capacity_cycleGraph_three : capacity (cycleGraph 3) = 1 := by
     exact h
 
 end Cycles
+
+open Real
+
+/-- The information rate per symbol is the logarithm of the block's geometric rate. -/
+theorem information_rate {V : Type*} [Fintype V] (G : SimpleGraph V) {n : ℕ} (hn : n ≠ 0) :
+    logb 2 ((confusionPower G n).indepNum : ℝ) / n =
+      logb 2 (((confusionPower G n).indepNum : ℝ) ^ (n : ℝ)⁻¹) := by
+  rcases Nat.eq_zero_or_pos (confusionPower G n).indepNum with h | h
+  · simp [h, Real.zero_rpow (by positivity : (n : ℝ)⁻¹ ≠ 0), logb]
+  rw [logb_rpow_eq_mul_logb_of_pos (by exact_mod_cast h), div_eq_mul_inv, mul_comm]
+
+/-- On the pentagon a pair of symbols achieves a strictly higher bit rate than
+a single symbol, because there are five codewords where four would break even. -/
+theorem pentagon_bit_rates :
+    logb 2 ((cycleGraph 5).indepNum : ℝ) = 1 ∧
+    logb 2 ((confusionPower (cycleGraph 5) 2).indepNum : ℝ) / 2 = logb 2 5 / 2 ∧
+    1 < logb 2 5 / 2 := by
+  rw [indepNum_cycleGraph (by decide : 3 ≤ 5), indepNum_square_cycleGraph_five]
+  have h : logb 2 2 = 1 := logb_self_eq_one (by norm_num)
+  have hc := logb_lt_logb (by norm_num : (1 : ℝ) < 2)
+    (by norm_num : (0 : ℝ) < 2 ^ 2) (by norm_num : (2 : ℝ) ^ 2 < 5)
+  rw [logb_pow, h] at hc
+  norm_num at hc
+  norm_num [h]
+  linarith
+
 end chapter42
