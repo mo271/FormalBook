@@ -154,7 +154,9 @@ def evolve (Q P : G → ℝ) (x : G) : ℝ := ∑ g, P (x * g⁻¹) * Q g
 The rule removes mass `p k` at that time, equally from every state. The remaining
 mass evolves by the original transition probabilities. -/
 structure StrongUniformRule (Q P : G → ℝ) where
+  /-- Mass at each state that has not stopped before the given time. -/
   active : ℕ → G → ℝ
+  /-- Total mass stopped at the given time, distributed uniformly over the states. -/
   p : ℕ → ℝ
   initial : active 0 = P
   nonneg : ∀ k, 0 ≤ p k

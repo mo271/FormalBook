@@ -21,6 +21,7 @@ Thus the region below the first such vertex is free of boundary points.
 
 namespace chapter40
 
+/-- A point in the real coordinate plane. -/
 abbrev Point := ℝ × ℝ
 
 /-- Local geometry of a convex corner. In the closed triangle `ABC`, the two
@@ -31,7 +32,9 @@ structure ConvexCorner (V : Finset Point) (P : Set Point) (A B C : Point) where
   memB : B ∈ V
   memC : C ∈ V
   closed : IsClosed P
+  /-- The affine coordinate taking value one at `B` and zero at `A` and `C`. -/
   x : Point →ᵃ[ℝ] ℝ
+  /-- The affine coordinate taking value one at `C` and zero at `A` and `B`. -/
   y : Point →ᵃ[ℝ] ℝ
   xA : x A = 0
   yA : y A = 0

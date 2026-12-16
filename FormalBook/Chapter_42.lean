@@ -1181,7 +1181,7 @@ end Cycles
 open Real
 
 /-- The information rate per symbol is the logarithm of the block's geometric rate. -/
-theorem information_rate {V : Type*} [Fintype V] (G : SimpleGraph V) {n : ℕ} (hn : n ≠ 0) :
+theorem information_rate {V : Type*} (G : SimpleGraph V) {n : ℕ} (hn : n ≠ 0) :
     logb 2 ((confusionPower G n).indepNum : ℝ) / n =
       logb 2 (((confusionPower G n).indepNum : ℝ) ^ (n : ℝ)⁻¹) := by
   rcases Nat.eq_zero_or_pos (confusionPower G n).indepNum with h | h

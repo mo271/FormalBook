@@ -38,17 +38,23 @@ lemma b_succ (j : ℤ) : (b (j + 1) : ℤ) = b j + 3 * j + 2 := by
   unfold b
   linarith [two_mul_natCast_pentagonal_neg j, two_mul_natCast_pentagonal_neg (j + 1)]
 
+/-- All parts of the multiset are positive. -/
 def Positive (p : Multiset ℕ) : Prop := ∀ x ∈ p, 0 < x
 
+/-- The largest part, or zero when the multiset is empty. -/
 def largest (p : Multiset ℕ) : ℕ := p.toFinset.sup id
 
+/-- Remove one occurrence of the largest part. -/
 def rest (p : Multiset ℕ) : Multiset ℕ := p.erase (largest p)
 
+/-- Insert a distinguished part, ignoring zero. -/
 def put (m : ℕ) (r : Multiset ℕ) := if m = 0 then r else m ::ₘ r
 
+/-- Increase each part by one and adjoin `c` parts equal to one. -/
 def raiseParts (r : Multiset ℕ) (c : ℕ) :=
   r.map Nat.succ + replicate c 1
 
+/-- Delete the one-parts and decrease the remaining parts by one. -/
 def lowerParts (p : Multiset ℕ) :=
   (p.filter (· ≠ 1)).map Nat.pred
 
@@ -263,10 +269,12 @@ noncomputable instance indexFintype (n : ℕ) : Fintype (Index n) :=
 /-- Partition data with the index made explicit. -/
 abbrev Family (n : ℕ) := Σ j : Index n, Nat.Partition (n - b j.val)
 
+/-- Encode an indexed partition as a valid integer and multiset pair. -/
 def encode (x : Family n) : {x // Valid n x} :=
   ⟨(x.1.val, x.2.parts), fun _ h ↦ x.2.parts_pos h,
     by simp only [x.2.parts_sum, Nat.sub_add_cancel x.1.property]⟩
 
+/-- Recover the indexed partition from a valid integer and multiset pair. -/
 def decode (x : {x // Valid n x}) : Family n :=
   ⟨⟨x.val.1, by have := x.property.2; omega⟩,
     ⟨x.val.2, fun {i} hi ↦ x.property.1 i hi, Nat.eq_sub_of_add_eq x.property.2⟩⟩

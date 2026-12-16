@@ -196,7 +196,9 @@ the opposite side of the corner triangle in `ConvexCorner.diagonal`.
 
 /-- A polygonal piece records its original corners and its closed floor area. -/
 structure Piece where
+  /-- The original corners belonging to this piece. -/
   corners : Finset Point
+  /-- The floor area, including its boundary. -/
   floor : Set Point
 
 /-- Two corners joined along the boundary. -/

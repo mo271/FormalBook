@@ -167,6 +167,7 @@ private lemma next_center (i : Fin m) (hi : i.val + 1 < m) :
 def left (i : Fin m) : Set (ℝ × ℝ) :=
   {z | 0 ≤ z.2 ∧ z.2 ≤ (if i.val = 0 then 2 else 1) ∧ z.1 = center i - z.2}
 
+/-- The right slope of a tooth, extended for the rightmost tooth. -/
 def right (i : Fin m) : Set (ℝ × ℝ) :=
   {z | 0 ≤ z.2 ∧ z.2 ≤ (if i.val + 1 = m then 2 else 1) ∧ z.1 = center i + z.2}
 
