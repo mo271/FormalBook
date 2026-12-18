@@ -4,22 +4,51 @@
 \begin{theorem}
   \label{ch45theorem1}
   \lean{chapter45.theorem_1}
+  \leanok
   Every family of at most $2^{d-1}$ $d$-sets is $2$-colorable, that is,
   $m(d) > 2^{d-1}$.
 \end{theorem}
 \begin{proof}
-  TODO
+  \leanok
+  Choose a $2$-coloring uniformly at random. Each $d$-set is monochromatic with probability
+  $2^{-(d-1)}$, and any two monochromatic events intersect at the all-zero coloring, so the union
+  bound is strict and gives probability strictly less than $|\mathcal{F}| 2^{-(d-1)} \le 1$.
 \end{proof}
 
+\begin{lemma}[Ramsey's theorem]
+  \label{ch45ramsey}
+  \lean{chapter45.ramsey_exists}
+  \leanok
+  For all integers $m, n \ge 2$, there exists $N$ such that every $2$-coloring of the edges of
+  $K_N$ contains a monochromatic $K_m$ in the first color or a monochromatic $K_n$ in the second
+  color. Moreover, $R(m, n) = R(n, m)$, $R(m, 2) = m$, and
+  $R(m, n) \le R(m - 1, n) + R(m, n - 1) \le \binom{m + n - 2}{m - 1}$.
+\end{lemma}
+\begin{proof}
+  \leanok
+  By induction on $m + n$. The base cases $R(m, 2) = m$ and $R(2, n) = n$ are immediate. For
+  $m, n \ge 3$ and $N = R(m - 1, n) + R(m, n - 1)$, fix a vertex $v_0$; by the pigeon-hole
+  principle, $v_0$ has either at least $R(m - 1, n)$ edges of color $0$ or at least $R(m, n - 1)$
+  edges of color $1$, and the induction hypothesis on that neighborhood produces the desired
+  monochromatic clique.
+\end{proof}
 
 \begin{theorem}
   \label{ch45theorem2}
-  \lean{chapter45.ramsey_exists}
-  Every family of at most $2^{d-1}$ $d$-sets is $2$-colorable, that is,
-$m(d) > 2^{d-1}$.
+  \lean{chapter45.ramsey_geq_two_pow_half}
+  \uses{ch45theorem1, ch45ramsey}
+  \leanok
+  For all $k \ge 2$, the diagonal Ramsey number satisfies $R(k, k) \ge 2^{k/2}$ (with strict
+  inequality $R(k, k) > 2^{k/2}$ for $k \ge 3$).
 \end{theorem}
 \begin{proof}
-  TODO
+  \leanok
+  For $k = 2$, $R(2, 2) = 2 = 2^{2/2}$. For $k \ge 3$ and $N \le 2^{k/2}$ (i.e.\ $N^2 \le 2^k$),
+  consider the family $\mathcal{F}$ of edge sets of all $k$-cliques in $K_N$. Each member of
+  $\mathcal{F}$ has size $d = \binom{k}{2} \ge 3$, and
+  $|\mathcal{F}| \le \binom{N}{k} \le \frac{N^k}{k!} \le 2^{\binom{k}{2} - 1}$ since
+  $2^{k + 2} \le (k!)^2$ for $k \ge 3$. Applying Theorem~\ref{ch45theorem1} yields a
+  $2$-coloring of $E(K_N)$ with no monochromatic $K_k$, so $R(k, k) > 2^{k/2}$.
 \end{proof}
 
 \begin{theorem}
