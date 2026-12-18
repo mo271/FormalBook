@@ -30,11 +30,15 @@ public import FormalBook.Chapter_27
 public import FormalBook.Chapter_28
 public import FormalBook.Chapter_29
 public import FormalBook.Chapter_30
+public import FormalBook.Ch30.Uniqueness
 public import FormalBook.Chapter_31
+public import FormalBook.Ch32.LGV
+public import FormalBook.Ch32.Pascal
 public import FormalBook.Chapter_32
 public import FormalBook.Chapter_33
 public import FormalBook.Chapter_34
 public import FormalBook.Chapter_35
+public import FormalBook.Ch35.Construction
 public import FormalBook.Chapter_36
 public import FormalBook.Chapter_37
 public import FormalBook.Chapter_38
