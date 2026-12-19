@@ -40,7 +40,7 @@ noncomputable def directions (S : Finset Point) : Finset (Option ℝ) := by
 
 noncomputable def slopeCount (S : Finset Point) : ℕ := (directions S).card
 
-@[simp] theorem direction_comm (p q : Point) : direction p q = direction q p := by
+theorem direction_comm (p q : Point) : direction p q = direction q p := by
   unfold direction
   by_cases h : q.1 = p.1
   · simp [h]
