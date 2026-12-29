@@ -6,13 +6,13 @@ module
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
 import Mathlib.LinearAlgebra.Vandermonde
+import FormalBook.Ch43.BorsukUlam
 
 @[expose] public section
 /-!
 # The chromatic number of Kneser graphs
 
 ## TODO
-  - The Borsuk-Ulam theorem (sketched in the book, is probably a whole different task)
   - Gale's Theorem (only stated in the book and never used to prove the main statement)
 -/
 
@@ -23,8 +23,8 @@ noncomputable section
 theorem borsuk_ulam (d : ℕ) :
   ∀ f : EuclideanSpace ℝ (Fin (d + 1)) → EuclideanSpace ℝ (Fin d),
   ContinuousOn f (Metric.sphere 0 1) →
-  ∃ x ∈ Metric.sphere (0 : EuclideanSpace ℝ (Fin (d + 1))) 1, f x = f (-x) := by
-  sorry -- This will probably be in Mathlib at some point. We assume it to be true for now.
+  ∃ x ∈ Metric.sphere (0 : EuclideanSpace ℝ (Fin (d + 1))) 1, f x = f (-x) :=
+  chapter43.borsukUlam.borsuk_ulam_proof d
 
 /-- Given a collection of sets `U_i`, there exists a point `x` on the sphere such that the distance
   from `x` to `U_i` is the same as the distance from `-x` to `U_i` for all `i < d`. -/
